@@ -28,6 +28,7 @@ def main():
   parser.add_argument("--horizon", type = lambda _: int(float(_)), default = 3e12);
   parser.add_argument("--calibrate", type = lambda _: float(_), default = 1);
   parser.add_argument("--quiet", action = "store_true", default = False);
+  parser.add_argument("--debug", action = "store_true", default = False);
   parser.add_argument("inputs", nargs = "+");
   arguments = parser.parse_args();
 
@@ -66,8 +67,10 @@ def main():
   # helper function to sort shard names by BSC-edu score levels
   #
   def cmp(left, right):
-    left = left[-len("??.info.json"):];
-    right = right[-len("??.info.json"):];
+    if left.endswith(".info.json"): left = left[-len("??.info.json"):];
+    else: left = left[-len("??_text_document.bin"):];
+    if right.endswith(".info.json"): right = right[-len("??.info.json"):];
+    else: right = right[-len("??_text_document.bin"):];
     if left < right: return -1;
     elif left > right: return 1;
     else: return 0;
@@ -90,13 +93,16 @@ def main():
                                  part, "*_text_document.bin"));
       for shard in sorted(_, key = cmp_to_key(cmp), reverse = True):
         n = os.path.getsize(shard) // 4;
+        info = shard[:-len("_text_document.bin")] + ".info.json";
+        if os.path.isfile(info): True;
         tail = os.path.split(shard)[1][:-len("_text_document.bin")];
         _ = min(ratio, entry["ratio"] * n / budget);
         shards["{}/megatron-lm/openeurollm-256k/{}/{}"
                "".format(dataset, part, tail)] = _;
         ratio -= _;
-#        print(dataset, part, tail, entry["ratio"], budget, n, _, ratio,
-#              file = sys.stderr);
+        if arguments.debug:
+          print(dataset, part, tail, entry["ratio"], budget, n, _, ratio,
+                file = sys.stderr);
         if ratio <= 0: break;
       if ratio > 0:
         n = entry["ratio"] / (entry["ratio"] - ratio);
