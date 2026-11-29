@@ -54,8 +54,10 @@ import pandas as pd
 #
 # Each entry: family_key -> dict(families=[...], template=<str with {lang}>,
 # langs=[...], n_shot=int, or a list of shot variants for a task evaluated
-# at several shot counts (rendered '0/10' in plot titles). A family_key groups
-# tasks that share a benchmark;
+# at several shot counts (rendered '0/10' in plot titles); optionally
+# agg=<how the rows of one family combine into its score, default 'mean'
+# (NorEval entries take the max across the p0..pN prompt variants of a
+# task)>. A family_key groups tasks that share a benchmark;
 # directional benchmarks (flores200, opensubtitles) are split into per-direction
 # family_keys. ``template`` is the lm_eval/lighteval task name with ``{lang}``
 # as the language placeholder; expanding it over ``langs`` yields the concrete
@@ -740,6 +742,455 @@ FAMILIES: Dict[str, dict] = {
         "langs": [None],
         "n_shot": 0,
     },
+    # --- NorEval 1.2 (Norwegian suite; supergroup 'noreval';
+    # all tasks 5-shot. One family per task and answer
+    # format: the multiple-choice tasks evaluated in cf/hybrid/mcf answer
+    # formats get one family per format, and {lang} holds the prompt
+    # variant (p0..pN). Prompt variants aggregate with 'agg': 'max' — a
+    # family score is the best prompt (e.g. norec_sentence_nob_cf = max of
+    # its p0..p4 rows) — while aggregation across families (the
+    # macro-average) still uses the mean, as in the other supergroups. -- #
+    "noreval_norec_sentence_nob_cf": {
+        "template": "norec_sentence_nob_cf_{lang}",
+        "langs": ["p0", "p1", "p2", "p3", "p4"],
+        "n_shot": 5,
+        "metric": "f1",
+        "agg": "max",
+    },
+    "noreval_norec_sentence_nob_hybrid": {
+        "template": "norec_sentence_nob_hybrid_{lang}",
+        "langs": ["p0", "p1", "p2", "p3", "p4"],
+        "n_shot": 5,
+        "metric": "f1",
+        "agg": "max",
+    },
+    "noreval_norec_sentence_nob_mcf": {
+        "template": "norec_sentence_nob_mcf_{lang}",
+        "langs": ["p0", "p1", "p2", "p3", "p4"],
+        "n_shot": 5,
+        "metric": "f1",
+        "agg": "max",
+    },
+    "noreval_norec_document_nob_cf": {
+        "template": "norec_document_nob_cf_{lang}",
+        "langs": ["p0", "p1", "p2", "p3", "p4"],
+        "n_shot": 5,
+        "metric": "f1",
+        "agg": "max",
+    },
+    "noreval_norec_document_nob_hybrid": {
+        "template": "norec_document_nob_hybrid_{lang}",
+        "langs": ["p0", "p1", "p2", "p3", "p4"],
+        "n_shot": 5,
+        "metric": "f1",
+        "agg": "max",
+    },
+    "noreval_norec_document_nob_mcf": {
+        "template": "norec_document_nob_mcf_{lang}",
+        "langs": ["p0", "p1", "p2", "p3", "p4"],
+        "n_shot": 5,
+        "metric": "f1",
+        "agg": "max",
+    },
+    "noreval_norbelebele_nob_cf": {
+        "template": "norbelebele_nob_cf_{lang}",
+        "langs": ["p0", "p1", "p2", "p3", "p4"],
+        "n_shot": 5,
+        "metric": "acc",
+        "agg": "max",
+    },
+    "noreval_norbelebele_nob_hybrid": {
+        "template": "norbelebele_nob_hybrid_{lang}",
+        "langs": ["p0", "p1", "p2", "p3", "p4"],
+        "n_shot": 5,
+        "metric": "acc",
+        "agg": "max",
+    },
+    "noreval_norbelebele_nob_mcf": {
+        "template": "norbelebele_nob_mcf_{lang}",
+        "langs": ["p0", "p1", "p2", "p3", "p4"],
+        "n_shot": 5,
+        "metric": "acc",
+        "agg": "max",
+    },
+    "noreval_norquad_nob": {
+        "template": "norquad_nob_{lang}",
+        "langs": ["p0", "p1", "p2", "p3", "p4"],
+        "n_shot": 5,
+        "metric": "f1",
+        "agg": "max",
+    },
+    "noreval_noropenbookqa_nob_cf": {
+        "template": "noropenbookqa_nob_cf_{lang}",
+        "langs": ["p0", "p1", "p2", "p3", "p4"],
+        "n_shot": 5,
+        "metric": "acc",
+        "agg": "max",
+    },
+    "noreval_noropenbookqa_nob_hybrid": {
+        "template": "noropenbookqa_nob_hybrid_{lang}",
+        "langs": ["p0", "p1", "p2", "p3", "p4"],
+        "n_shot": 5,
+        "metric": "acc",
+        "agg": "max",
+    },
+    "noreval_noropenbookqa_nob_mcf": {
+        "template": "noropenbookqa_nob_mcf_{lang}",
+        "langs": ["p0", "p1", "p2", "p3", "p4"],
+        "n_shot": 5,
+        "metric": "acc",
+        "agg": "max",
+    },
+    "noreval_noropenbookqa_nno_cf": {
+        "template": "noropenbookqa_nno_cf_{lang}",
+        "langs": ["p0", "p1", "p2", "p3", "p4"],
+        "n_shot": 5,
+        "metric": "acc",
+        "agg": "max",
+    },
+    "noreval_noropenbookqa_nno_hybrid": {
+        "template": "noropenbookqa_nno_hybrid_{lang}",
+        "langs": ["p0", "p1", "p2", "p3", "p4"],
+        "n_shot": 5,
+        "metric": "acc",
+        "agg": "max",
+    },
+    "noreval_noropenbookqa_nno_mcf": {
+        "template": "noropenbookqa_nno_mcf_{lang}",
+        "langs": ["p0", "p1", "p2", "p3", "p4"],
+        "n_shot": 5,
+        "metric": "acc",
+        "agg": "max",
+    },
+    "noreval_noropenbookqa_no_fact_nob_cf": {
+        "template": "noropenbookqa_no_fact_nob_cf_{lang}",
+        "langs": ["p0", "p1", "p2", "p3", "p4"],
+        "n_shot": 5,
+        "metric": "acc",
+        "agg": "max",
+    },
+    "noreval_noropenbookqa_no_fact_nob_hybrid": {
+        "template": "noropenbookqa_no_fact_nob_hybrid_{lang}",
+        "langs": ["p0", "p1", "p2", "p3", "p4"],
+        "n_shot": 5,
+        "metric": "acc",
+        "agg": "max",
+    },
+    "noreval_noropenbookqa_no_fact_nob_mcf": {
+        "template": "noropenbookqa_no_fact_nob_mcf_{lang}",
+        "langs": ["p0", "p1", "p2", "p3", "p4"],
+        "n_shot": 5,
+        "metric": "acc",
+        "agg": "max",
+    },
+    "noreval_noropenbookqa_no_fact_nno_cf": {
+        "template": "noropenbookqa_no_fact_nno_cf_{lang}",
+        "langs": ["p0", "p1", "p2", "p3", "p4"],
+        "n_shot": 5,
+        "metric": "acc",
+        "agg": "max",
+    },
+    "noreval_noropenbookqa_no_fact_nno_hybrid": {
+        "template": "noropenbookqa_no_fact_nno_hybrid_{lang}",
+        "langs": ["p0", "p1", "p2", "p3", "p4"],
+        "n_shot": 5,
+        "metric": "acc",
+        "agg": "max",
+    },
+    "noreval_noropenbookqa_no_fact_nno_mcf": {
+        "template": "noropenbookqa_no_fact_nno_mcf_{lang}",
+        "langs": ["p0", "p1", "p2", "p3", "p4"],
+        "n_shot": 5,
+        "metric": "acc",
+        "agg": "max",
+    },
+    "noreval_ncb_nob": {
+        "template": "ncb_nob",
+        "langs": [None],
+        "n_shot": 5,
+        "metric": "acc",
+        "agg": "max",
+    },
+    "noreval_nocola_nob": {
+        "template": "nocola_nob",
+        "langs": [None],
+        "n_shot": 5,
+        "metric": "acc",
+        "agg": "max",
+    },
+    "noreval_noridiom_nob": {
+        "template": "noridiom_nob_{lang}",
+        "langs": ["p0", "p1", "p2", "p3", "p4"],
+        "n_shot": 5,
+        "metric": "em_first",
+        "agg": "max",
+    },
+    "noreval_noridiom_nno": {
+        "template": "noridiom_nno_{lang}",
+        "langs": ["p0", "p1", "p2", "p3", "p4"],
+        "n_shot": 5,
+        "metric": "em_first",
+        "agg": "max",
+    },
+    "noreval_ask_gec_nob": {
+        "template": "ask_gec_nob_{lang}",
+        "langs": ["p0", "p1", "p2", "p3", "p4"],
+        "n_shot": 5,
+        "metric": "errant_f05",
+        "agg": "max",
+    },
+    "noreval_slide_nob_nno_swe_dan_cf": {
+        "template": "slide_nob_nno_swe_dan_cf_{lang}",
+        "langs": ["p0", "p1", "p2", "p3", "p4"],
+        "n_shot": 5,
+        "metric": "acc",
+        "agg": "max",
+    },
+    "noreval_slide_nob_nno_swe_dan_hybrid": {
+        "template": "slide_nob_nno_swe_dan_hybrid_{lang}",
+        "langs": ["p0", "p1", "p2", "p3", "p4"],
+        "n_shot": 5,
+        "metric": "acc",
+        "agg": "max",
+    },
+    "noreval_slide_nob_nno_swe_dan_mcf": {
+        "template": "slide_nob_nno_swe_dan_mcf_{lang}",
+        "langs": ["p0", "p1", "p2", "p3", "p4"],
+        "n_shot": 5,
+        "metric": "acc",
+        "agg": "max",
+    },
+    "noreval_multiblimp_ltg_sme": {
+        "template": "multiblimp_ltg_sme",
+        "langs": [None],
+        "n_shot": 5,
+        "metric": "acc",
+        "agg": "max",
+    },
+    "noreval_nrk_quiz_qa_nob_cf": {
+        "template": "nrk_quiz_qa_nob_cf_{lang}",
+        "langs": ["p0", "p1", "p2", "p3", "p4"],
+        "n_shot": 5,
+        "metric": "acc",
+        "agg": "max",
+    },
+    "noreval_nrk_quiz_qa_nob_hybrid": {
+        "template": "nrk_quiz_qa_nob_hybrid_{lang}",
+        "langs": ["p0", "p1", "p2", "p3", "p4"],
+        "n_shot": 5,
+        "metric": "acc",
+        "agg": "max",
+    },
+    "noreval_nrk_quiz_qa_nob_mcf": {
+        "template": "nrk_quiz_qa_nob_mcf_{lang}",
+        "langs": ["p0", "p1", "p2", "p3", "p4"],
+        "n_shot": 5,
+        "metric": "acc",
+        "agg": "max",
+    },
+    "noreval_nrk_quiz_qa_nno_cf": {
+        "template": "nrk_quiz_qa_nno_cf_{lang}",
+        "langs": ["p0", "p1", "p2", "p3", "p4"],
+        "n_shot": 5,
+        "metric": "acc",
+        "agg": "max",
+    },
+    "noreval_nrk_quiz_qa_nno_hybrid": {
+        "template": "nrk_quiz_qa_nno_hybrid_{lang}",
+        "langs": ["p0", "p1", "p2", "p3", "p4"],
+        "n_shot": 5,
+        "metric": "acc",
+        "agg": "max",
+    },
+    "noreval_nrk_quiz_qa_nno_mcf": {
+        "template": "nrk_quiz_qa_nno_mcf_{lang}",
+        "langs": ["p0", "p1", "p2", "p3", "p4"],
+        "n_shot": 5,
+        "metric": "acc",
+        "agg": "max",
+    },
+    "noreval_norcommonsenseqa_nob_cf": {
+        "template": "norcommonsenseqa_nob_cf_{lang}",
+        "langs": ["p0", "p1", "p2", "p3", "p4"],
+        "n_shot": 5,
+        "metric": "acc",
+        "agg": "max",
+    },
+    "noreval_norcommonsenseqa_nob_hybrid": {
+        "template": "norcommonsenseqa_nob_hybrid_{lang}",
+        "langs": ["p0", "p1", "p2", "p3", "p4"],
+        "n_shot": 5,
+        "metric": "acc",
+        "agg": "max",
+    },
+    "noreval_norcommonsenseqa_nob_mcf": {
+        "template": "norcommonsenseqa_nob_mcf_{lang}",
+        "langs": ["p0", "p1", "p2", "p3", "p4"],
+        "n_shot": 5,
+        "metric": "acc",
+        "agg": "max",
+    },
+    "noreval_norcommonsenseqa_nno_cf": {
+        "template": "norcommonsenseqa_nno_cf_{lang}",
+        "langs": ["p0", "p1", "p2", "p3", "p4"],
+        "n_shot": 5,
+        "metric": "acc",
+        "agg": "max",
+    },
+    "noreval_norcommonsenseqa_nno_hybrid": {
+        "template": "norcommonsenseqa_nno_hybrid_{lang}",
+        "langs": ["p0", "p1", "p2", "p3", "p4"],
+        "n_shot": 5,
+        "metric": "acc",
+        "agg": "max",
+    },
+    "noreval_norcommonsenseqa_nno_mcf": {
+        "template": "norcommonsenseqa_nno_mcf_{lang}",
+        "langs": ["p0", "p1", "p2", "p3", "p4"],
+        "n_shot": 5,
+        "metric": "acc",
+        "agg": "max",
+    },
+    "noreval_nortruthfulqa_mc_nob_cf": {
+        "template": "nortruthfulqa_mc_nob_cf_{lang}",
+        "langs": ["p0", "p1", "p2", "p3", "p4"],
+        "n_shot": 5,
+        "metric": "acc",
+        "agg": "max",
+    },
+    "noreval_nortruthfulqa_mc_nob_hybrid": {
+        "template": "nortruthfulqa_mc_nob_hybrid_{lang}",
+        "langs": ["p0", "p1", "p2", "p3", "p4"],
+        "n_shot": 5,
+        "metric": "acc",
+        "agg": "max",
+    },
+    "noreval_nortruthfulqa_mc_nob_mcf": {
+        "template": "nortruthfulqa_mc_nob_mcf_{lang}",
+        "langs": ["p0", "p1", "p2", "p3", "p4"],
+        "n_shot": 5,
+        "metric": "acc",
+        "agg": "max",
+    },
+    "noreval_nortruthfulqa_mc_nno_cf": {
+        "template": "nortruthfulqa_mc_nno_cf_{lang}",
+        "langs": ["p0", "p1", "p2", "p3", "p4"],
+        "n_shot": 5,
+        "metric": "acc",
+        "agg": "max",
+    },
+    "noreval_nortruthfulqa_mc_nno_hybrid": {
+        "template": "nortruthfulqa_mc_nno_hybrid_{lang}",
+        "langs": ["p0", "p1", "p2", "p3", "p4"],
+        "n_shot": 5,
+        "metric": "acc",
+        "agg": "max",
+    },
+    "noreval_nortruthfulqa_mc_nno_mcf": {
+        "template": "nortruthfulqa_mc_nno_mcf_{lang}",
+        "langs": ["p0", "p1", "p2", "p3", "p4"],
+        "n_shot": 5,
+        "metric": "acc",
+        "agg": "max",
+    },
+    "noreval_nortruthfulqa_gen_nob": {
+        "template": "nortruthfulqa_gen_nob_{lang}",
+        "langs": ["p0", "p1", "p2", "p3", "p4"],
+        "n_shot": 5,
+        "metric": "rougeL_max",
+        "agg": "max",
+    },
+    "noreval_nortruthfulqa_gen_nno": {
+        "template": "nortruthfulqa_gen_nno_{lang}",
+        "langs": ["p0", "p1", "p2", "p3", "p4"],
+        "n_shot": 5,
+        "metric": "rougeL_max",
+        "agg": "max",
+    },
+    "noreval_norsumm_nob": {
+        "template": "norsumm_nob_{lang}",
+        "langs": ["p0", "p1", "p2", "p3", "p4", "p5"],
+        "n_shot": 5,
+        "metric": "rougeL_max",
+        "agg": "max",
+    },
+    "noreval_norsumm_nno": {
+        "template": "norsumm_nno_{lang}",
+        "langs": ["p0", "p1", "p2", "p3", "p4", "p5"],
+        "n_shot": 5,
+        "metric": "rougeL_max",
+        "agg": "max",
+    },
+    "noreval_norrewrite_instruct_nob": {
+        "template": "norrewrite_instruct_nob",
+        "langs": [None],
+        "n_shot": 5,
+        "metric": "bleu",
+        "agg": "max",
+    },
+    "noreval_norsummarize_instruct_nob": {
+        "template": "norsummarize_instruct_nob",
+        "langs": [None],
+        "n_shot": 5,
+        "metric": "bleu",
+        "agg": "max",
+    },
+    "noreval_translation_eng_nob": {
+        "template": "translation_eng_nob_{lang}",
+        "langs": ["p0", "p1", "p2", "p3"],
+        "n_shot": 5,
+        "metric": "bleu",
+        "agg": "max",
+    },
+    "noreval_translation_nob_eng": {
+        "template": "translation_nob_eng_{lang}",
+        "langs": ["p0", "p1", "p2", "p3"],
+        "n_shot": 5,
+        "metric": "bleu",
+        "agg": "max",
+    },
+    "noreval_translation_eng_nno": {
+        "template": "translation_eng_nno_{lang}",
+        "langs": ["p0", "p1", "p2", "p3"],
+        "n_shot": 5,
+        "metric": "bleu",
+        "agg": "max",
+    },
+    "noreval_translation_nno_eng": {
+        "template": "translation_nno_eng_{lang}",
+        "langs": ["p0", "p1", "p2", "p3"],
+        "n_shot": 5,
+        "metric": "bleu",
+        "agg": "max",
+    },
+    "noreval_translation_nob_nno": {
+        "template": "translation_nob_nno_{lang}",
+        "langs": ["p0", "p1", "p2", "p3"],
+        "n_shot": 5,
+        "metric": "bleu",
+        "agg": "max",
+    },
+    "noreval_translation_nno_nob": {
+        "template": "translation_nno_nob_{lang}",
+        "langs": ["p0", "p1", "p2", "p3"],
+        "n_shot": 5,
+        "metric": "bleu",
+        "agg": "max",
+    },
+    "noreval_translation_nob_sme": {
+        "template": "translation_nob_sme_{lang}",
+        "langs": ["p0", "p1", "p2", "p3", "p4"],
+        "n_shot": 5,
+        "metric": "bleu",
+        "agg": "max",
+    },
+    "noreval_translation_sme_nob": {
+        "template": "translation_sme_nob_{lang}",
+        "langs": ["p0", "p1", "p2", "p3", "p4"],
+        "n_shot": 5,
+        "metric": "bleu",
+        "agg": "max",
+    },
 }
 
 
@@ -1085,10 +1536,20 @@ def _n_shot_label(spec: Optional[dict], df_fam: pd.DataFrame) -> str:
 
 
 def aggregate_averaged(df: pd.DataFrame) -> pd.DataFrame:
-    """Macro-average performance across languages within each
-    (family, run, step). Returns one row per (family, run, step)."""
+    """Aggregate performance across languages (or prompt variants) within
+    each (family, run, step). Returns one row per (family, run, step).
+    Per family the aggregation is ``mean`` unless the family's FAMILIES
+    spec declares ``agg`` (e.g. NorEval families take the max across the
+    prompt variants of a task); aggregation across families elsewhere
+    (the macro-average) is unaffected."""
     cols = ["family", "run", "step", "base_metric"]
-    g = df.groupby(cols, dropna=False)["performance"].mean().reset_index()
+    parts = []
+    for fam_key, sub in df.groupby("family", sort=True):
+        how = FAMILIES.get(fam_key, {}).get("agg", "mean")
+        parts.append(
+            sub.groupby(cols, dropna=False)["performance"].agg(how).reset_index()
+        )
+    g = pd.concat(parts, ignore_index=True)
     g = g.rename(columns={"performance": "score"})
     return g
 
@@ -1602,6 +2063,7 @@ def main(argv: Optional[List[str]] = None) -> int:
             "reasoning",
             "multilingual",
             "english",
+            "NorEval",
         ),
         default="oellm-multilingual-eu",
         help="Task supergroup. If it names a supergroup defined in "
@@ -1650,7 +2112,12 @@ def main(argv: Optional[List[str]] = None) -> int:
             )
         origin_step = parsed_step
         o_rows = df[df["model_name"] == resolved]
-        o_fam_scores = o_rows.groupby("family")["performance"].mean().to_dict()
+        o_fam_scores = {
+            fam_key: sub["performance"].agg(
+                FAMILIES.get(fam_key, {}).get("agg", "mean")
+            )
+            for fam_key, sub in o_rows.groupby("family")
+        }
         o_lang_scores = (
             o_rows.groupby(["family", "lang"])["performance"].mean().to_dict()
         )
