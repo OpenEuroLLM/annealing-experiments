@@ -1,3 +1,4 @@
 run,step,score
-baby_9b_dense_anneal300b_multilingual1_dominant1,989075,-0.14285714285714338
-baby_9b_dense_anneal300b_multilingual1_dominant2,989075,0.14285714285714235
+baby_9b_dense_anneal300b_multilingual1_dominant1,989075,0.568654716752464
+baby_9b_dense_anneal300b_multilingual1_dominant2,989075,0.6039887530915399
+baby_9b_dense_before-annealing,953312,-1.1726434698440067
