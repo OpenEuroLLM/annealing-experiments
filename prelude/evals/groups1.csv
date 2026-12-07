@@ -1,3 +1,4 @@
+agieval_lsat_ar,english
 arc_challenge,english
 arc_challenge_mt_bg,multilingual
 arc_challenge_mt_cs,multilingual
@@ -408,6 +409,7 @@ sib200_srp_Cyrl,null
 sib200_swe_Latn,null
 sib200_tur_Latn,null
 sib200_ukr_Cyrl,null
+squadv2,english
 winogrande,english
 xcopa:et,null
 xcopa:it,null
@@ -711,3 +713,4 @@ translation_sme_nob_p1,NorEval
 translation_sme_nob_p2,NorEval
 translation_sme_nob_p3,NorEval
 translation_sme_nob_p4,NorEval
+wsc273,english
