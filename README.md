@@ -12,7 +12,7 @@ python plot_eval_progress.py \
 --input /scratch/project_465002891/prelude-mid/evals/before-annealing/results.csv \
 --output_dir OUTPUT \
 --origin_checkpoint /scratch/project_465002891/prelude-mid/hf_models/baby_9b_dense_before-annealing/checkpoints/iter_0953312/ \
---by_languages \
+--by_language \
 -- supergroup REASONING
 ```
 

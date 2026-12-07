@@ -694,7 +694,7 @@ FAMILIES: Dict[str, dict] = {
         "template": "gsm8k",
         "langs": [None],
         "n_shot": 4,
-        "metric": "exact_match"
+        "metric": "exact_match",
     },
     "reasoning_ifeval": {
         "template": "ifeval",
@@ -705,7 +705,7 @@ FAMILIES: Dict[str, dict] = {
         "template": "mbpp",
         "langs": [None],
         "n_shot": 3,
-        "metric": "pass_at_1"
+        "metric": "pass_at_1",
     },
     "reasoning_GPQADiamond": {
         "template": "GPQADiamond",
@@ -1216,6 +1216,7 @@ _TASK_INDEX = _build_task_index()
 # --------------------------------------------------------------------------- #
 _ITER_RE = re.compile(r"iter_(\d+)")
 _HF_MODELS_RE = re.compile(r"/hf_models/([^/]+)")
+_MODELS_RE = re.compile(r"/models/([^/]+)")
 
 
 def parse_model(model_name: str) -> Tuple[str, Optional[int]]:
@@ -1223,8 +1224,11 @@ def parse_model(model_name: str) -> Tuple[str, Optional[int]]:
     m_iter = _ITER_RE.search(model_name)
     step = int(m_iter.group(1)) if m_iter else None
     m_run = _HF_MODELS_RE.search(model_name)
+    m_run2 = _MODELS_RE.search(model_name)
     if m_run:
         run = m_run.group(1)
+    elif m_run2:
+        run = m_run2.group(1)
     else:
         # Fallback: use the final path component (without iter_ suffix).
         base = model_name.rstrip("/").split("/")[-1]
