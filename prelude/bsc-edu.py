@@ -85,7 +85,7 @@ def main():
     #
     if "hplt-4.0" in dataset and not "srp_Latn" in part:
       dataset += "-bsc-edu";
-      part = part.replace("clean", "cleanm");
+      part = part.replace("clean", "clean2m");
       budget = round(ratio * arguments.horizon);
       shards = dict();
       _ = glob.glob(os.path.join(arguments.root,
@@ -104,7 +104,7 @@ def main():
           print(dataset, part, tail, entry["ratio"], budget, n, _, ratio,
                 file = sys.stderr);
         if ratio <= 0: break;
-      if ratio > 0:
+      if ratio > 0 and entry["ratio"] > ratio:
         n = entry["ratio"] / (entry["ratio"] - ratio);
         print("bsc-edu.py: {:.2f} repetitions for {}/{}"
               "".format(n, dataset, part), file = sys.stderr);
