@@ -83,7 +83,7 @@ def main():
     #
     # it turns out, clean/srp_Latn and noisy/srp_Latn are missing
     #
-    if "hplt-4.0" in dataset and not "srp_Latn" in part:
+    if "hplt-4.0" in dataset and not "noisy" in part and not "srp_Latn" in part:
       dataset += "-bsc-edu";
       part = part.replace("clean", "clean2m");
       budget = round(ratio * arguments.horizon);
@@ -91,6 +91,7 @@ def main():
       _ = glob.glob(os.path.join(arguments.root,
                                  dataset, "megatron-lm/openeurollm-256k",
                                  part, "*_text_document.bin"));
+      print(_)
       for shard in sorted(_, key = cmp_to_key(cmp), reverse = True):
         n = os.path.getsize(shard) // 4;
         info = shard[:-len("_text_document.bin")] + ".info.json";
