@@ -67,10 +67,6 @@ awk '/^[0-9.]+ / {printf("%.6f %s\n", $1 * 70 / 80, $2); }' dominant0bs.txt > do
 
 ```
 awk -F, '{ if ($1 && $6) printf("%.6f flag/%s/megatron-lm/%s/shard_0000_text_document\n", $6 / 2e12, $2, $3); }' multilingual1.csv > multilingual1.txt
-
-python3 multilingual_4_5_6.py --inventory inventory.csv --languages languages.txt --horizon 3e12 --scale 0.2 --ratio 0:100 --limit web:0.6766 --limit pdf:0.2804 --limit wiki:0.006 --limit parallel:0.037 --limit mt:0.0--fill web --fill pdf --step 1e6 --repeat 2 --distribution "hegemonic" --bsc-edu-range 1.0-4.0 --bsc-edu-partition "both" --include hplt-4.0-bsc-edu finepdfs-edu-1.0.0 dochplt-3.1 finewiki-0.0.0 fineopus-filtered-0.4 --output multilingual4.txt
-python3 multilingual_4_5_6.py --inventory inventory.csv --languages languages.txt --horizon 3e12 --scale 0.2 --ratio 0:100 --limit web:0.6766 --limit pdf:0.2804 --limit wiki:0.006 --limit parallel:0.037 --limit mt:0.0--fill web:4 --fill pdf --step 1e6 --repeat 2 --distribution "equal" --bsc-edu-range 0.0-4.0 --bsc-edu-partition "both" --include hplt-4.0-bsc-edu finepdfs-edu-1.0.0 dochplt-3.1 finewiki-0.0.0 fineopus-filtered-0.4 --output multilingual5.txt
-python3 multilingual_4_5_6.py --inventory inventory.csv --languages languages.txt --horizon 3e12 --scale 0.2 --ratio 0:100 --limit web:0.6766 --limit pdf:0.2804 --limit wiki:0.006 --limit parallel:0.037 --limit mt:0.0--fill web --fill pdf --step 1e6 --repeat 2 --distribution "hegemonic" --bsc-edu-range 1.0-4.0 --bsc-edu-partition "both" --include hplt-4.0-bsc-edu finepdfs-edu-1.0.0 dochplt-3.1 finewiki-0.0.0 fineopus-filtered-0.4 --output multilingual6.txt
 ```
 
 
