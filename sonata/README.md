@@ -17,19 +17,19 @@ for i in 1 2 3; do
 done 
 ```
 
-## Multilingual4: Fill HPLT 4.0 by BSC-Edu Scores
+## Multilingual4: Only Clean HPLT & FinePDFs-Edu, Fill HPLT 4.0 by BSC-Edu Scores
 
 ```bash
-grep -v nemotron-cc multilingual0.txt | sed -e 's,/noisy/,/clean/,g' -e 's,/finepdfs-1.0.0/,/finepdfs-edu-1.0.0/,g' > multilingual6.txt
+grep -v nemotron-cc multilingual0.txt | sed -e 's,/noisy/,/clean/,g' -e 's,/finepdfs-1.0.0/,/finepdfs-edu-1.0.0/,g' > multilingual4.txt
 
-./bsc-edu.py --calibrate $(echo .2/0.16307 | bc -l) multilingual6.txt > multilingual6b.txt
+./bsc-edu.py --calibrate $(echo .2/0.16307 | bc -l) multilingual4.txt > multilingual4b.txt
 ```
 
 
-## Multilingual6: Remove Multisynt/MT, Re-scale Linearly, Fill HPLT 4.0 by BSC-Edu Scores
+## Multilingual6: Only Clean HPLT & FinePDFs-Edu, Remove Multisynt/MT, Re-scale Linearly, Fill HPLT 4.0 by BSC-Edu Scores
 
 ```bash
-grep -v nemotron-cc multilingual0.txt > multilingual6.txt
+grep -v nemotron-cc multilingual0.txt | sed -e 's,/noisy/,/clean/,g' -e 's,/finepdfs-1.0.0/,/finepdfs-edu-1.0.0/,g' > multilingual6.txt
 
 ./bsc-edu.py --calibrate $(echo .2/0.16307 | bc -l) multilingual6.txt > multilingual6b.txt
 
