@@ -91,7 +91,6 @@ def main():
       _ = glob.glob(os.path.join(arguments.root,
                                  dataset, "megatron-lm/openeurollm-256k",
                                  part, "*_text_document.bin"));
-      print(_)
       for shard in sorted(_, key = cmp_to_key(cmp), reverse = True):
         n = os.path.getsize(shard) // 4;
         info = shard[:-len("_text_document.bin")] + ".info.json";
