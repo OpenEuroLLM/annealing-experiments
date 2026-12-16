@@ -1,4 +1,4 @@
-0.0258373712 flag/agenttrove-0.0-pure/megatron-lm/data/shard_0000_text_document
+0.0258373712 flag/agenttrove-0.0-pure/megatron-lm/openeurollm-256k/data/shard_0000
 0.0440502032 flag/common-pile-stackv2-0.1/megatron-lm/documents/shard_0000_text_document
 0.0136673114 flag/common-pile-stackv2-0.1/megatron-lm/documents/shard_0001_text_document
 0.0131025482 flag/common-pile-stackv2-0.1/megatron-lm/documents/shard_0002_text_document
@@ -108,8 +108,8 @@
 0.0004008185 flag/dclm-1.0/megatron-lm/10_7_0000_text_document
 0.0004004896 flag/dclm-1.0/megatron-lm/10_8_0000_text_document
 0.0004004186 flag/dclm-1.0/megatron-lm/10_9_0000_text_document
-0.0082193772 flag/dolmino-mix-100b-1125-pure/megatron-lm/ingredient2-dolmino-math/shard_0000_text_document
-0.0147094820 flag/finemath-0.0.0-pure/megatron-lm/finemath-3plus/shard_0000_text_document
+0.0082193772 flag/dolmino-mix-100b-1125-pure/megatron-lm/openeurollm-256k/ingredient2-dolmino-math/shard_0000
+0.0147094820 flag/finemath-0.0.0-pure/megatron-lm/openeurollm-256k/finemath-3plus/shard_0000
 0.0037173569 flag/finepdfs-edu-1.0.0/megatron-lm/eng_Latn/shard_0000_text_document
 0.0015804096 flag/finepdfs-edu-1.0.0/megatron-lm/eng_Latn/shard_0001_text_document
 0.0046968587 flag/finephrase-0.0.0/megatron-lm/shard_0000_text_document
@@ -124,10 +124,10 @@
 0.0026664424 flag/hplt-4.0/megatron-lm/clean/eng_Latn/ccc/shard_0003_text_document
 0.0020645736 flag/hplt-4.0/megatron-lm/clean/eng_Latn/ia/shard_0000_text_document
 0.0022246145 flag/hplt-4.0/megatron-lm/clean/eng_Latn/ia/shard_0001_text_document
-0.0166305778 flag/megamath-0.0.0-pure/megatron-lm/shard_0000_text_document
-0.0369908797 flag/megamath-0.0.0-pure/megatron-lm/shard_0001_text_document
-0.0609215566 flag/megamath-0.0.0-pure/megatron-lm/shard_0002_text_document
-0.0042827821 flag/megamath-0.0.0-pure/megatron-lm/shard_0003_text_document
+0.0166305778 flag/megamath-0.0.0-pure/megatron-lm/openeurollm-256k/shard_0000
+0.0369908797 flag/megamath-0.0.0-pure/megatron-lm/openeurollm-256k/shard_0001
+0.0609215566 flag/megamath-0.0.0-pure/megatron-lm/openeurollm-256k/shard_0002
+0.0042827821 flag/megamath-0.0.0-pure/megatron-lm/openeurollm-256k/shard_0003
 0.0008011890 flag/mixture-vitae-1.0-nuggets/megatron-lm/math:dart-math/shard_0000_text_document
 0.0065326603 flag/mixture-vitae-1.0-nuggets/megatron-lm/math:math/shard_0000_text_document
 0.0008456385 flag/mixture-vitae-1.0-nuggets/megatron-lm/math:math_word_problems/shard_0000_text_document
@@ -160,9 +160,9 @@
 0.0100995491 flag/nemotron-pretraining-specialized-1.0/megatron-lm/shard_0002_text_document
 0.0001090610 flag/nemotron-pretraining-specialized-1.0/megatron-lm/shard_0003_text_document
 0.0131118758 flag/nemotron-pretraining-specialized-1.1/megatron-lm/shard_0000_text_document
-0.0051534190 flag/openwebmath-0.0.0-pure/megatron-lm/data/shard_0000_text_document
-0.0070540654 flag/starcoder-0.0.0-pure/megatron-lm/shard_0000_text_document
-0.0057986611 flag/starcoder-0.0.0-pure/megatron-lm/shard_0001_text_document
-0.0029029683 flag/starcoder-0.0.0-pure/megatron-lm/shard_0002_text_document
-0.0062749050 flag/swallow-code-2.0-pure/megatron-lm/stage5-auto-format/python/medium/shard_0000_text_document
-0.0130919256 flag/swallow-math-2.0-pure/megatron-lm/shard_0000_text_document
+0.0051534190 flag/openwebmath-0.0.0-pure/megatron-lm/openeurollm-256k/data/shard_0000
+0.0070540654 flag/starcoder-0.0.0-pure/megatron-lm/openeurollm-256k/shard_0000
+0.0057986611 flag/starcoder-0.0.0-pure/megatron-lm/openeurollm-256k/shard_0001
+0.0029029683 flag/starcoder-0.0.0-pure/megatron-lm/openeurollm-256k/shard_0002
+0.0062749050 flag/swallow-code-2.0-pure/megatron-lm/openeurollm-256k/stage5-auto-format/python/medium/shard_0000
+0.0130919256 flag/swallow-math-2.0-pure/megatron-lm/openeurollm-256k/shard_0000
