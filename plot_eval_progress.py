@@ -15,6 +15,15 @@ the 0-1 range (e.g. BLEU or chrf++ reported on a 0-100 scale) are first
 rescaled to 0-1 (a BLEU of 21 counts as 0.21); this rescaling affects only
 the naive macro-average plot, all other plots keep the raw scores.
 
+Some input files also report standard errors on separate lines (rows whose
+``metric_name`` is the declared metric + ``_stderr``, as in recent
+``oellm-eval`` outputs). Pass ``--errors`` to draw a shaded ±1 standard-error
+band around each line wherever such errors are available: per-family,
+per-language, and overview plots, plus the ``--summary naive`` macro-average.
+The ``--summary zscore`` macro-average carries no bands — its scale is
+relative to whatever checkpoints happen to be in the input, so a
+measurement-error band would be misleading.
+
 Designed to run inside the shared LAIF ROCm container. The benchmark family <-> language
 mapping is embedded (parsed from oellm-eval's ``task-groups.yaml``) so the
 script is self-contained with no extra bind mounts.
@@ -1340,7 +1349,13 @@ def gather_input_files(inputs: List[str]) -> List[Path]:
     return out
 
 
-def load_results(inputs: List[str]) -> pd.DataFrame:
+def load_results(inputs: List[str], keep_stderr: bool = False) -> pd.DataFrame:
+    """Load and concatenate the input CSVs; filter to the metric declared
+    in FAMILIES per task (see below). With ``keep_stderr=True`` (``--errors``),
+    rows whose metric is the declared metric + ``_stderr`` (standard errors
+    reported on separate lines) are kept as well and attached to the
+    matching score rows as a ``stderr`` column (NaN where absent); stderr
+    rows pairing with no declared metric are dropped."""
     files = gather_input_files(inputs)
     if not files:
         raise SystemExit(
@@ -1361,9 +1376,19 @@ def load_results(inputs: List[str]) -> pd.DataFrame:
     # files from recent oellm-eval versions report several metrics per task
     # (e.g. belebele 'acc' and 'acc_norm'); FAMILIES decides which one is plotted.
     # Tasks whose family declares no metric and unknown tasks keep all
-    # their metrics.
+    # their metrics. Standard errors travel on rows of their own
+    # ('<metric>_stderr'); with keep_stderr the declared ones are kept too.
+    base = df["metric_name"].map(_base_metric)
     declared = df["task"].map(declared_task_metric)
-    keep = declared.isna() | df["metric_name"].map(_base_metric).eq(declared)
+    if keep_stderr:
+        is_se = base.str.endswith("_stderr")
+        keep = (
+            (declared.isna() & ~is_se)
+            | base.eq(declared)
+            | (declared.notna() & base.eq(declared.fillna("") + "_stderr"))
+        )
+    else:
+        keep = declared.isna() | base.eq(declared)
     dropped = df.loc[~keep]
     if not dropped.empty:
         print(
@@ -1379,10 +1404,30 @@ def load_results(inputs: List[str]) -> pd.DataFrame:
                 f"{', '.join(fams)}); check the 'metric' entries in FAMILIES"
             )
         df = df.loc[keep]
+    se_rows = None
+    if keep_stderr:
+        is_se = df["metric_name"].map(_base_metric).str.endswith("_stderr")
+        se_rows = df.loc[is_se, ["model_name", "task", "n_shot", "performance"]]
+        df = df.loc[~is_se]
     # Dedup: later files / later rows win (matches oellm-eval collect semantics).
     df = df.drop_duplicates(
         subset=["model_name", "task", "n_shot"], keep="last"
     ).reset_index(drop=True)
+    if se_rows is not None:
+        se_rows = (
+            se_rows.drop_duplicates(
+                subset=["model_name", "task", "n_shot"], keep="last"
+            )
+            .rename(columns={"performance": "stderr"})
+            .reset_index(drop=True)
+        )
+        n_scores = len(df)
+        df = df.merge(se_rows, on=["model_name", "task", "n_shot"], how="left")
+        print(
+            f"[info] --errors: standard errors matched "
+            f"{int(df['stderr'].notna().sum())} of {n_scores} deduplicated "
+            "score row(s)"
+        )
     return df
 
 
@@ -1539,13 +1584,64 @@ def _n_shot_label(spec: Optional[dict], df_fam: pd.DataFrame) -> str:
     return str(int(df_fam["n_shot"].mode().iloc[0] or 0))
 
 
+def _se_of_mean(se: pd.Series) -> float:
+    """Standard error of the mean of independently measured scores:
+    ``sqrt(sum(se_i^2)) / n``. Missing ses contribute 0; all missing -> NaN."""
+    s = se.dropna()
+    if s.empty:
+        return np.nan
+    return float(np.sqrt((s * s).sum()) / len(se))
+
+
+def _family_se(fam_key: str, rows: pd.DataFrame) -> float:
+    """Standard error of a family score computed from one checkpoint's rows.
+
+    'mean' families (the default): standard error of the mean across the
+    rows. 'max' families (NorEval prompt variants): the se of the
+    best-performing row."""
+    if "stderr" not in rows.columns:
+        return np.nan
+    how = FAMILIES.get(fam_key, {}).get("agg", "mean")
+    if how == "max":
+        if rows["performance"].isna().all():
+            return np.nan
+        se = rows.loc[rows["performance"].idxmax(), "stderr"]
+        return float(se) if pd.notna(se) else np.nan
+    return _se_of_mean(rows["stderr"])
+
+
+def _mean_with_se(df: pd.DataFrame, cols: List[str]) -> pd.DataFrame:
+    """Group ``df`` by ``cols`` and average ``performance``. When the data
+    carries a ``stderr`` column the result also gets an ``se`` column: the
+    standard error of each group mean."""
+    if "stderr" not in df.columns:
+        return (
+            df.groupby(cols, dropna=False)["performance"]
+            .mean()
+            .reset_index()
+            .rename(columns={"performance": "score"})
+        )
+
+    def _combine(g: pd.DataFrame) -> pd.Series:
+        return pd.Series(
+            {"score": g["performance"].mean(), "se": _se_of_mean(g["stderr"])}
+        )
+
+    return (
+        df.groupby(cols, dropna=False)[["performance", "stderr"]]
+        .apply(_combine)
+        .reset_index()
+    )
+
+
 def aggregate_averaged(df: pd.DataFrame) -> pd.DataFrame:
     """Aggregate performance across languages (or prompt variants) within
     each (family, run, step). Returns one row per (family, run, step).
     Per family the aggregation is ``mean`` unless the family's FAMILIES
     spec declares ``agg`` (e.g. NorEval families take the max across the
     prompt variants of a task); aggregation across families elsewhere
-    (the macro-average) is unaffected."""
+    (the macro-average) is unaffected. When the data carries a ``stderr``
+    column the result also gets an ``se`` column (see ``_family_se``)."""
     cols = ["family", "run", "step", "base_metric"]
     parts = []
     for fam_key, sub in df.groupby("family", sort=True):
@@ -1555,19 +1651,23 @@ def aggregate_averaged(df: pd.DataFrame) -> pd.DataFrame:
         )
     g = pd.concat(parts, ignore_index=True)
     g = g.rename(columns={"performance": "score"})
-    return g
+    if "stderr" not in df.columns:
+        return g
+    se_parts = []
+    for fam_key, sub in df.groupby("family", sort=True):
+        se_parts.append(
+            sub.groupby(cols, dropna=False)[["performance", "stderr"]]
+            .apply(lambda rows, k=fam_key: _family_se(k, rows))
+            .rename("se")
+            .reset_index()
+        )
+    s = pd.concat(se_parts, ignore_index=True)
+    return g.merge(s, on=cols, how="left")
 
 
 def aggregate_per_language(df: pd.DataFrame) -> pd.DataFrame:
     """Keep one row per (family, lang, run, step)."""
-    cols = ["family", "lang", "run", "step", "base_metric"]
-    g = (
-        df.groupby(cols, dropna=False)["performance"]
-        .mean()
-        .reset_index()
-        .rename(columns={"performance": "score"})
-    )
-    return g
+    return _mean_with_se(df, ["family", "lang", "run", "step", "base_metric"])
 
 
 # --------------------------------------------------------------------------- #
@@ -1602,28 +1702,58 @@ def _model_colour_map(models: List[str]) -> Dict[str, Tuple[float, ...]]:
 def _with_origin(
     sub: pd.DataFrame,
     model: str,
-    origin: Optional[Tuple[str, int, object]],
+    origin: Optional[Tuple[str, int, object, object]],
     key: object,
-) -> Tuple[np.ndarray, np.ndarray]:
-    """(steps, scores) for one model's series, with the origin checkpoint's
-    point (origin_step, origin_score) prepended as the first (leftmost) point.
+) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """(steps, scores, ses) for one model's series, with the origin
+    checkpoint's point (origin_step, origin_score) prepended as the first
+    (leftmost) point.
 
-    ``origin`` is (origin_run, origin_step, score_getter) where
+    ``origin`` is (origin_run, origin_step, score_getter, se_getter) where
     ``score_getter(key)`` returns the origin's score for this family/language
-    (or None). The point is skipped for the origin run itself, when no score
-    is available, or when the model already has its own point at origin_step."""
+    (or None) and ``se_getter(key)`` its standard error (or None). The point
+    is skipped for the origin run itself, when no score is available, or when
+    the model already has its own point at origin_step. ``ses`` is all-NaN
+    when the frame carries no ``se`` column; the prepended origin point
+    carries the origin's own se when available, NaN otherwise."""
     steps = sub["step"].to_numpy()
     scores = sub["score"].to_numpy()
+    if "se" in sub.columns:
+        ses = sub["se"].to_numpy(dtype=float)
+    else:
+        ses = np.full(len(steps), np.nan)
     if origin is None or model == origin[0]:
-        return steps, scores
+        return steps, scores, ses
     s0 = origin[2](key)
     if s0 is None or (isinstance(s0, float) and np.isnan(s0)):
-        return steps, scores
+        return steps, scores, ses
+    se0 = origin[3](key)
+    se0 = np.nan if se0 is None else float(se0)
     if origin[1] in steps:
-        return steps, scores
+        return steps, scores, ses
     steps = np.concatenate(([origin[1]], steps))
     scores = np.concatenate(([s0], scores))
-    return steps, scores
+    ses = np.concatenate(([se0], ses))
+    return steps, scores, ses
+
+
+def _draw_error_band(
+    ax, steps, scores, ses, colour, alpha: float = 0.2
+) -> None:
+    """Shaded ±1 standard-error band around a line; points whose se is
+    missing leave a gap in the band. Nothing is drawn when no se is known."""
+    ses = np.asarray(ses, dtype=float)
+    if np.isnan(ses).all():
+        return
+    ax.fill_between(
+        steps,
+        scores - ses,
+        scores + ses,
+        color=colour,
+        alpha=alpha,
+        linewidth=0,
+        zorder=2,
+    )
 
 
 def _plot_one_family(
@@ -1635,7 +1765,7 @@ def _plot_one_family(
     dpi: int,
     pdf: bool,
     suffix: str = "",
-    origin: Optional[Tuple[str, int, object]] = None,
+    origin: Optional[Tuple[str, int, object, object]] = None,
 ) -> Optional[Path]:
     """Plot the averaged view for one family. Returns saved PNG path or None."""
     if df_fam.empty:
@@ -1644,6 +1774,7 @@ def _plot_one_family(
     fam_title = family_display_name(fam_key)
     spec = FAMILIES.get(fam_key)
     n_shot = _n_shot_label(spec, df_fam)
+    has_se = "se" in df_fam.columns
 
     fig, ax = plt.subplots(figsize=(7, 4.5))
     has_line = False
@@ -1652,13 +1783,15 @@ def _plot_one_family(
         sub = df_fam[df_fam["run"] == m].sort_values("step")
         if sub.empty:
             continue
-        steps, scores = _with_origin(sub, m, origin, fam_key)
+        steps, scores, ses = _with_origin(sub, m, origin, fam_key)
         if len(steps) == 1 or pd.isna(steps).any():
             only_points = True
             ax.scatter(
                 steps, scores, color=colour_map[m], label=_legend_label(m), zorder=3
             )
         else:
+            if has_se:
+                _draw_error_band(ax, steps, scores, ses, colour_map[m])
             ax.plot(
                 steps,
                 scores,
@@ -1705,7 +1838,7 @@ def _plot_by_language(
     out_dir: Path,
     dpi: int,
     pdf: bool,
-    origin: Optional[Tuple[str, int, object]] = None,
+    origin: Optional[Tuple[str, int, object, object]] = None,
 ) -> Optional[Path]:
     """Small-multiples: one subplot per language for one family."""
     if df_fam_lang.empty:
@@ -1717,6 +1850,7 @@ def _plot_by_language(
     fam_title = family_display_name(fam_key)
     spec = FAMILIES.get(fam_key)
     n_shot = _n_shot_label(spec, df_fam_lang)
+    has_se = "se" in df_fam_lang.columns
 
     n = len(langs)
     ncol = min(4, n)
@@ -1732,10 +1866,12 @@ def _plot_by_language(
             ].sort_values("step")
             if sub.empty:
                 continue
-            steps, scores = _with_origin(sub, m, origin, lang)
+            steps, scores, ses = _with_origin(sub, m, origin, lang)
             if len(steps) == 1 or pd.isna(steps).any():
                 ax.scatter(steps, scores, color=colour_map[m], s=18, zorder=3)
             else:
+                if has_se:
+                    _draw_error_band(ax, steps, scores, ses, colour_map[m], alpha=0.3)
                 ax.plot(
                     steps,
                     scores,
@@ -1784,12 +1920,13 @@ def _plot_overview_grid(
     colour_map: Dict[str, Tuple[float, ...]],
     out_dir: Path,
     dpi: int,
-    origin: Optional[Tuple[str, int, object]] = None,
+    origin: Optional[Tuple[str, int, object, object]] = None,
 ) -> Optional[Path]:
     """One figure with a small subplot per family (averaged view)."""
     fams = sorted(agg["family"].unique())
     if not fams:
         return None
+    has_se = "se" in agg.columns
     n = len(fams)
     ncol = min(4, n)
     nrow = int(np.ceil(n / ncol))
@@ -1803,10 +1940,12 @@ def _plot_overview_grid(
             ms = sub[sub["run"] == m].sort_values("step")
             if ms.empty:
                 continue
-            steps, scores = _with_origin(ms, m, origin, fam_key)
+            steps, scores, ses = _with_origin(ms, m, origin, fam_key)
             if len(steps) == 1 or pd.isna(steps).any():
                 ax.scatter(steps, scores, color=colour_map[m], s=14, zorder=3)
             else:
+                if has_se:
+                    _draw_error_band(ax, steps, scores, ses, colour_map[m], alpha=0.3)
                 ax.plot(
                     steps,
                     scores,
@@ -1846,11 +1985,27 @@ def _summary_frame(agg: pd.DataFrame, method: str = "zscore") -> pd.DataFrame:
     z-score first (needed when metrics differ: acc vs chrf++ vs bleu) and
     averages the z-scores; 'naive' plain-averages the raw per-family scores,
     mixing metrics as-is.
-    Returns a DataFrame with columns [run, step, score]."""
+    Returns a DataFrame with columns [run, step, score]; with 'naive' and an
+    ``se`` column in the input it also carries ``se`` (the standard error of
+    the cross-family mean). The z-score summary has no meaningful standard
+    error (its scale is relative to the input), so it never gets one."""
     if agg.empty:
-        return pd.DataFrame(columns=["run", "step", "score"])
+        cols = ["run", "step", "score"] + (["se"] if "se" in agg.columns else [])
+        return pd.DataFrame(columns=cols)
     if method == "naive":
-        return agg.groupby(["run", "step"], dropna=False)["score"].mean().reset_index()
+        if "se" not in agg.columns:
+            return agg.groupby(["run", "step"], dropna=False)["score"].mean().reset_index()
+
+        def _combine(g: pd.DataFrame) -> pd.Series:
+            return pd.Series(
+                {"score": g["score"].mean(), "se": _se_of_mean(g["se"])}
+            )
+
+        return (
+            agg.groupby(["run", "step"], dropna=False)[["score", "se"]]
+            .apply(_combine)
+            .reset_index()
+        )
 
     def _z(group: pd.DataFrame) -> pd.DataFrame:
         s = group["score"]
@@ -1875,10 +2030,11 @@ def _rescale_naive_scores(agg: pd.DataFrame, df: pd.DataFrame) -> pd.DataFrame:
 
     Detects tasks whose performance extends beyond the 0-1 range (metrics
     reported on a 0-100 scale, e.g. bleu or chrf++) and returns a copy of
-    ``agg`` with the affected families' scores divided by 100 (a BLEU of 21
-    becomes 0.21) so that the naive mean averages comparable scores. Prints a
-    [warn] listing the rescaled families. Only the naive macro-average view
-    should consume the result; all other plots keep the raw scores."""
+    ``agg`` with the affected families' scores (and, when present, standard
+    errors) divided by 100 (a BLEU of 21 becomes 0.21) so that the naive mean
+    averages comparable scores. Prints a [warn] listing the rescaled
+    families. Only the naive macro-average view should consume the result;
+    all other plots keep the raw scores."""
     if agg.empty:
         return agg
     oor = df[df["performance"] > 1.0]
@@ -1889,6 +2045,8 @@ def _rescale_naive_scores(agg: pd.DataFrame, df: pd.DataFrame) -> pd.DataFrame:
     out = agg.copy()
     mask = out["family"].isin(fams)
     out.loc[mask, "score"] = out.loc[mask, "score"] / 100.0
+    if "se" in out.columns:
+        out.loc[mask, "se"] = out.loc[mask, "se"] / 100.0
     names = ", ".join(family_display_name(f) for f in fams)
     print(
         f"[warn] naive summary: {oor['task'].nunique()} task(s) with scores "
@@ -1904,16 +2062,19 @@ def _plot_macro_average(
     colour_map: Dict[str, Tuple[float, ...]],
     out_dir: Path,
     dpi: int,
-    origin: Optional[Tuple[str, int, object]] = None,
+    origin: Optional[Tuple[str, int, object, object]] = None,
     method: str = "zscore",
     supergroup: str = "multilingual",
 ) -> Optional[Path]:
     """One line per model summarizing all families: mean of per-family
     z-scores (method='zscore', default) or naive mean of per-family scores
-    (method='naive', metrics mixed as-is)."""
+    (method='naive', metrics mixed as-is). Error bands (``--errors``) are
+    drawn for the naive method only; the z-score scale is relative to the
+    input, so it carries no meaningful standard error."""
     macro = _summary_frame(agg, method)
     if macro.empty:
         return None
+    has_se = "se" in macro.columns
     if method == "naive":
         title = f"Macro-average across benchmarks (naive mean of per-family scores): {supergroup}"
         ylabel = "mean score (across families)"
@@ -1929,12 +2090,14 @@ def _plot_macro_average(
         sub = macro[macro["run"] == m].sort_values("step")
         if sub.empty:
             continue
-        steps, scores = _with_origin(sub, m, origin, None)
+        steps, scores, ses = _with_origin(sub, m, origin, None)
         if len(steps) == 1 or pd.isna(steps).any():
             ax.scatter(
                 steps, scores, color=colour_map[m], label=_legend_label(m), zorder=3
             )
         else:
+            if has_se:
+                _draw_error_band(ax, steps, scores, ses, colour_map[m])
             ax.plot(
                 steps,
                 scores,
@@ -2080,6 +2243,13 @@ def main(argv: Optional[List[str]] = None) -> int:
         metavar="PATH",
         help="csv file with task groupings (two columns: task name and group)",
     )
+    ap.add_argument(
+        "--errors",
+        action="store_true",
+        help="Draw shaded ±1 standard-error bands around the lines when the "
+        "input contains standard errors (rows whose metric_name is the "
+        "declared metric + '_stderr'). Off by default.",
+    )
     args = ap.parse_args(argv)
 
     # Expand comma lists for --families / --exclude
@@ -2089,7 +2259,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     out_dir = Path(args.output_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
 
-    df = load_results(args.input)
+    df = load_results(args.input, keep_stderr=args.errors)
     df = filter_by_supergroup(df, args.supergroup, args.supergroups_file)
     df.to_csv(f"{out_dir}/eval_results.csv", index=False)
     df = annotate(df)
@@ -2104,7 +2274,9 @@ def main(argv: Optional[List[str]] = None) -> int:
     origin_run: Optional[str] = None
     origin_step: Optional[int] = None
     o_fam_scores: Dict[str, float] = {}
+    o_fam_se: Dict[str, float] = {}
     o_lang_scores: Dict[Tuple[str, Optional[str]], float] = {}
+    o_lang_se: Dict[Tuple[str, Optional[str]], float] = {}
     if args.origin_checkpoint:
         resolved = _resolve_origin_model(df, args.origin_checkpoint)
         origin_run, parsed_step = parse_model(resolved)
@@ -2125,6 +2297,16 @@ def main(argv: Optional[List[str]] = None) -> int:
         o_lang_scores = (
             o_rows.groupby(["family", "lang"])["performance"].mean().to_dict()
         )
+        if "stderr" in df.columns:
+            o_fam_se = {
+                fam_key: _family_se(fam_key, sub)
+                for fam_key, sub in o_rows.groupby("family")
+            }
+            o_lang_se = (
+                o_rows.groupby(["family", "lang"])["stderr"]
+                .apply(_se_of_mean)
+                .to_dict()
+            )
         print(
             f"[info] origin checkpoint: {resolved} "
             f"(run={origin_run}, step={origin_step})"
@@ -2141,7 +2323,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         for fam_key in fams:
             sub = agg[agg["family"] == fam_key]
             origin = (
-                (origin_run, origin_step, o_fam_scores.get)
+                (origin_run, origin_step, o_fam_scores.get, o_fam_se.get)
                 if origin_run is not None
                 else None
             )
@@ -2161,19 +2343,15 @@ def main(argv: Optional[List[str]] = None) -> int:
             if args.language:
                 lang_sub = df[(df["family"] == fam_key) & (df["lang"] == args.language)]
                 if not lang_sub.empty:
-                    lang_agg = (
-                        lang_sub.groupby(
-                            ["family", "run", "step", "base_metric"], dropna=False
-                        )["performance"]
-                        .mean()
-                        .reset_index()
-                        .rename(columns={"performance": "score"})
+                    lang_agg = _mean_with_se(
+                        lang_sub, ["family", "run", "step", "base_metric"]
                     )
                     origin_lang = (
                         (
                             origin_run,
                             origin_step,
                             lambda f: o_lang_scores.get((f, args.language)),
+                            lambda f: o_lang_se.get((f, args.language)),
                         )
                         if origin_run is not None
                         else None
@@ -2202,6 +2380,7 @@ def main(argv: Optional[List[str]] = None) -> int:
                     origin_run,
                     origin_step,
                     lambda l, _f=fam_key: o_lang_scores.get((_f, l)),
+                    lambda l, _f=fam_key: o_lang_se.get((_f, l)),
                 )
                 if origin_run is not None
                 else None
@@ -2221,7 +2400,9 @@ def main(argv: Optional[List[str]] = None) -> int:
 
     # --- consolidated views ---------------------------------------------- #
     origin_grid = (
-        (origin_run, origin_step, o_fam_scores.get) if origin_run is not None else None
+        (origin_run, origin_step, o_fam_scores.get, o_fam_se.get)
+        if origin_run is not None
+        else None
     )
     grid_path = _plot_overview_grid(
         agg, models, colour_map, out_dir, args.dpi, origin=origin_grid
@@ -2237,7 +2418,17 @@ def main(argv: Optional[List[str]] = None) -> int:
         if not exact.empty:
             ssub = exact
         origin_summary_score = float(ssub.iloc[0]["score"]) if not ssub.empty else None
-        origin_summary = (origin_run, origin_step, lambda _k: origin_summary_score)
+        origin_summary_se = (
+            float(ssub.iloc[0]["se"])
+            if (not ssub.empty and "se" in ssub.columns)
+            else None
+        )
+        origin_summary = (
+            origin_run,
+            origin_step,
+            lambda _k: origin_summary_score,
+            lambda _k: origin_summary_se,
+        )
     summary_path = _plot_macro_average(
         agg_summary,
         models,
